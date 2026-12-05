@@ -1,0 +1,10 @@
+pandas>=2.0
+numpy>=1.26
+scikit-learn>=1.4
+transformers>=4.46
+datasets>=2.20
+accelerate>=0.33
+torch>=2.2
+statsmodels>=0.14
+matplotlib>=3.8
+ollama>=0.3   # local runs only; the Colab notebook loads cached LLM predictions

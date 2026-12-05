@@ -1,0 +1,93 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,booktabs,amsmath,url,xcolor}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+\title{Are Issue Classifiers Reading the Issue? Shortcut Cues in Bug, Feature and Question Classification with Fine-tuned Transformers and Local LLMs}
+
+\author{\IEEEauthorblockN{Ahmed Ahmed Sayed Mahmoud}
+\IEEEauthorblockA{College of Engineering, Al Ain University, UAE\\ }}
+\maketitle
+
+\begin{abstract}
+% 150--200 words: problem, approach, key results, implication.
+Classifying issue reports as bugs, feature requests or questions is a first step in turning user feedback into requirements and maintenance work.
+We compare a TF-IDF + logistic-regression baseline, a fine-tuned DistilBERT model and two open LLMs run locally (Qwen2.5-7B, Llama-3.1-8B) in zero- and few-shot settings on 2,998 GitHub issues from five projects.
+Beyond overall accuracy, we test whether classifiers rely on \emph{shortcut cues} (label words in titles and issue-template headers) by masking them, and we measure cross-project transfer with leave-one-repository-out evaluation.
+The two supervised models are the most effective and statistically tied (DistilBERT 0.779, TF-IDF 0.769 macro-F1, McNemar $p=0.91$), ahead of the best LLM configuration (Qwen2.5 3-shot, 0.699). However, masking cues significantly lowers both supervised models (TF-IDF $-$0.026, DistilBERT $-$0.034, $p\le0.005$) but leaves the LLM unchanged (0.646 vs.\ 0.643, $p=0.16$). On unseen projects, TF-IDF falls to 0.555 and DistilBERT to 0.643, while the untrained zero-shot LLM scores 0.641. Most LLM errors are questions labelled as bugs, often issues that reporters themselves titled ``Bug:''. In-project scores of supervised classifiers thus partly reflect shortcut cues and overstate cross-project value; small local LLMs are a cue-robust, data-free alternative at roughly 190\,ms per issue.
+\end{abstract}
+
+\begin{IEEEkeywords}
+issue classification, requirements engineering, mining software repositories, large language models, shortcut learning
+\end{IEEEkeywords}
+
+\section{Introduction}
+% 0.5 page: motivation, problem, RQs, contributions.
+Issue trackers are a primary channel through which users and developers express new requirements (feature requests), report defects and ask for help. Misclassified issues distort requirements backlogs and defect statistics~\cite{herzig2013bug}, which motivated a long line of automatic classifiers~\cite{antoniol2008bug,kallis2019ticket,izadi2022predicting}.
+Recent work reports strong results with fine-tuned transformers and LLMs~\cite{colavito2023fewshot,colavito2024gpt}, but issues often carry explicit cues such as ``[Bug]'' tags or template fields that state the type. High scores may therefore reflect shortcut learning~\cite{geirhos2020shortcut} rather than understanding of the report.
+
+\textbf{RQ1:} How do a classical baseline, a fine-tuned transformer and local LLMs compare in effectiveness and cost?
+\textbf{RQ2:} How much does each approach depend on label-revealing cues?
+\textbf{RQ3:} How well does each approach generalize to an unseen project?
+
+\textbf{Contributions:} (i) a controlled comparison including free, locally run LLMs with cost measurements; (ii) a cue-masking ablation that quantifies shortcut reliance; (iii) a leave-one-repository-out study; (iv) an open, reproducible package (Colab + GitHub).
+
+\section{Related Work}
+% 0.5 page.
+Antoniol et al.~\cite{antoniol2008bug} first separated bugs from enhancements with text classifiers, and Herzig et al.~\cite{herzig2013bug} showed that about a third of issues labelled as bugs are not, biasing defect prediction. Ticket Tagger~\cite{kallis2019ticket} brought fastText-based classification into GitHub, and the NLBSE tool competitions~\cite{kallis2022nlbse,kallis2024nlbse} established shared benchmarks, the 2024 edition targeting few-shot classification over five projects, the setting our dataset follows. Colavito et al. studied few-shot SetFit models~\cite{colavito2023fewshot} and GPT-like LLMs~\cite{colavito2024gpt} for issue labelling. Unlike these works, we explicitly test reliance on shortcut cues and include small open LLMs that run on a single consumer GPU.
+
+\section{Dataset and Approach}
+% 1 page.
+\subsection{Dataset}
+1,500 training and 1,500 test issues from react, tensorflow, vscode, bitcoin and opencv, balanced at 100 issues per class, per project and per split. We removed one duplicate per split and 27 training issues whose text or title also appears in the test split, leaving 1,472 training and 1,499 test issues. Code blocks and URLs are replaced by placeholder tokens. Shortcut cues are common and class-dependent: 22.4\% of bug titles contain a label word (7.6\% of features, 7.0\% of questions), and 58.4\% of bug bodies contain a template header (36.2\% and 34.6\%).
+
+\subsection{Cue masking}
+For RQ2 we remove bracketed title tags, label words (\emph{bug, feature, question, request, proposal, enhancement, issue type}), Markdown template headers and checklist lines from both title and body.
+
+\subsection{Approaches}
+\textbf{TF-IDF+LR:} uni- and bigrams, sublinear TF, $C{=}4$.
+\textbf{DistilBERT}~\cite{sanh2019distilbert}: 256 tokens, 3 epochs, LR $3\times10^{-5}$, best epoch by validation loss.
+\textbf{Local LLMs:} Qwen2.5-7B-Instruct~\cite{qwen2025} and Llama-3.1-8B~\cite{llama3} via Ollama (4-bit), temperature 0, JSON-constrained output, label definitions in the prompt; zero-shot and 3-shot-per-class (examples sampled from training data only). Invalid outputs count as errors.
+
+\subsection{Protocol}
+Validation (15\%) is stratified by label$\times$project from the training split; the official test split is used only for final evaluation. All trainable models are run with three seeds. We report per-class and macro P/R/F1 and MCC (mean $\pm$ sd), the exact McNemar test and a 2,000-sample bootstrap 95\% CI of the macro-F1 difference~\cite{dietterich1998tests}. Hardware: Colab T4 (fine-tuning); LLMs ran locally with Ollama (4-bit quantization) on an NVIDIA GeForce RTX 3070 (8\,GB), Intel Core i9-14900K, 32\,GB RAM.
+
+\section{Results and Discussion}
+% 1.25 pages.
+\begin{table}[t]\centering\caption{Effectiveness and cost on the test split (mean $\pm$ sd over 3 seeds)}
+\begin{tabular}{lccc}\toprule
+Approach & macro-F1 & MCC & ms/item\\\midrule
+TF-IDF+LR & .769$\pm$.002 & .656$\pm$.003 & 0.1\\
+DistilBERT & \textbf{.779}$\pm$.008 & \textbf{.671}$\pm$.013 & 1.1\\
+Qwen2.5-7B 0-shot & .646 & .532 & 197\\
+Qwen2.5-7B 3-shot & .699$\pm$.015 & .585$\pm$.010 & 193\\
+Llama-3.1-8B 0-shot & .558 & .467 & 222\\\bottomrule
+\end{tabular}\end{table}
+
+\textbf{RQ1.} The supervised models are the most effective: DistilBERT reaches .779$\pm$.008 and TF-IDF .769$\pm$.002, a difference that is not significant (McNemar $p{=}0.91$; 95\% CI of the difference [$-.023$, .020]). DistilBERT outperforms Qwen2.5 3-shot by .056 ($p<10^{-3}$) and zero-shot by .124 ($p<10^{-11}$). Three examples per class improve Qwen2.5 by .068 ($p<10^{-7}$), and Qwen2.5 clearly beats Llama-3.1 (+.088, $p<10^{-11}$), which labels 98\% of bugs correctly but calls most other issues bugs as well. LLM errors concentrate on the \emph{question} class: zero-shot Qwen2.5 labels 282 of 500 questions as bugs (F1 .45 vs.\ .74 for DistilBERT and TF-IDF). Many of these were titled ``Bug:'' by their reporters and later triaged as questions by maintainers, so the gold label encodes a project triage decision that a model reading the report alone cannot see. Cost differs by three orders of magnitude: per issue, TF-IDF needs 0.1\,ms, DistilBERT 1.1\,ms (after 18\,s of training per run) and the LLMs about 190\,ms on a consumer GPU.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{figures/rq2_masking.pdf}
+\caption{Effect of masking label-revealing cues (macro-F1, mean over seeds; * $p<0.01$, McNemar).}\label{fig:rq2}
+\end{figure}
+
+\textbf{RQ2.} Masking lowers TF-IDF from .769 to .743 (McNemar $p{=}0.003$; CI of the drop [.007, .036]) and DistilBERT from .779 to .745 ($p{=}0.005$; CI [.009, .047]); after masking the two supervised models are almost identical. The baseline's most indicative n-grams include ``bug'', ``feature request'' and ``type support''. In contrast, zero-shot Qwen2.5 is unaffected (.646 vs.\ .643, $p{=}0.16$, CI [$-.011$, .018]): supervised models partly learn label words and templates, whereas the LLM relies on the content of the report (Fig.~\ref{fig:rq2}).
+
+\textbf{RQ3.} Leave-one-repository-out macro-F1 drops from .77 to .555 for TF-IDF and from .78 to .643 for DistilBERT, whose pre-trained representations transfer better; masking even \emph{improves} TF-IDF transfer for opencv and vscode, suggesting that project-specific templates act as cues that do not transfer. Zero-shot Qwen2.5, which uses no project data at all, scores .641 on the same per-project test sets, on par with cross-project DistilBERT (better on vscode, opencv and tensorflow; worse on bitcoin and react) and better than TF-IDF on all five projects. For a project without labelled history, a local LLM therefore matches the best supervised transfer without requiring any training data.
+
+\textbf{Ablation.} Removing the label definitions from the prompt has no effect (.649 vs.\ .646, $p{=}1.0$), while few-shot examples help (+.068), suggesting the model benefits more from seeing the projects' labelling conventions than from abstract definitions.
+
+\textbf{Error analysis.} We manually categorised 30 randomly sampled test errors of the best model (DistilBERT, seed 42). The largest group (11/30) are \emph{bug/question confusions}: the reporter describes unexpected behaviour, often inside a bug-report template, while maintainers triaged it as a usage question (e.g., ``Bug: infinite function component rendering with lazy loading'', labelled question), or the reverse. Five errors are \emph{feature/bug boundary} cases, such as OpenCV pull requests titled ``Fix \ldots'' that are labelled bug but read like enhancements; five issues are \emph{too short} to classify (e.g., ``guix: Linker warning for darwin builds'' with only a log); three consist mostly of template boilerplate, two of code or logs, two contain a misleading cue word (``Bug in documentation'' labelled question), and two appear to be label noise. Errors occur in all directions (bug$\rightarrow$question 7, bug$\rightarrow$feature 6, question$\rightarrow$bug 6, feature$\rightarrow$question 5, question$\rightarrow$feature 5, feature$\rightarrow$bug 1). The bug/question boundary is thus the main difficulty for both supervised models and LLMs, supporting our interpretation that these labels encode maintainers' triage decisions rather than properties of the report text.
+
+\section{Threats to Validity}
+\textbf{Internal:} hyperparameters were not exhaustively tuned; LLM outputs depend on prompt wording and quantization. \textbf{Construct:} labels come from project maintainers and may be noisy~\cite{herzig2013bug}; our cue list is hand-crafted and may miss cues. \textbf{External:} five popular projects only, English only. \textbf{Conclusion:} three seeds; tests use a single seed's test predictions.
+
+\section{Conclusion}
+On balanced GitHub issue data, supervised models (TF-IDF, DistilBERT) remain the most accurate in-project classifiers, but part of their accuracy comes from label words and issue templates, and they lose 14--21 macro-F1 points on unseen projects. A local 7B LLM is less accurate in-project, yet it is insensitive to these cues and, without any training data, matches the best supervised model on new projects. For requirements engineers triaging issues in a young project, a local LLM is a practical starting point; mature projects with labelled history benefit from supervised models. Its main weakness, confusing questions with bugs, reflects maintainers' triage conventions rather than the report text. Future work: combining LLM predictions with a few project-specific examples, cue-free training of supervised models, and validating labels with independent annotators. Code and data: \url{https://github.com/<YOUR_GITHUB_USER>/re-issue-classification}.
+
+\section*{Data and Code Availability}
+All code, predictions and the notebook are available at the repository above (tag \texttt{v1.0-submission}).
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}
