@@ -2,7 +2,7 @@
 
 Research project for **Requirements Engineering and Architectural Design (0103613)**, Al Ain University, Fall 2026-27. **Track A1: automated issue report classification.**
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/asaadawey/re-issue-classification/blob/main/notebooks/issue_classification.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/asaadawey/re-research-project-v2/blob/main/notebooks/issue_classification.ipynb)
 
 ## Problem
 
